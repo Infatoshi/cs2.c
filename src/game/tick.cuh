@@ -272,8 +272,15 @@ CS2_FN void cs2_objective_logic(CS2EnvState* env, int i, const CS2Action* a, con
             return;
         }
     } else if (p->team == 1 && env->bomb_planted) {
-        float dx = env->bomb_pos[0] - p->pos[0], dy = env->bomb_pos[1] - p->pos[1], dz = env->bomb_pos[2] - p->pos[2];
-        if (use && onground && dx * dx + dy * dy + dz * dz < 64.0f * 64.0f) {
+        /* Defuse range as measured on a CS2 dedicated server (see tools/validate_defuse.py):
+         * distance from (origin + 8u z) to the C4 box [c4, c4 + 8]^3 must be <= 62.05u. */
+        float d2 = 0.0f;
+        for (int ax = 0; ax < 3; ax++) {
+            float q = p->pos[ax] + (ax == 2 ? 8.0f : 0.0f), lo = env->bomb_pos[ax], hi = lo + 8.0f;
+            float e = q < lo ? lo - q : (q > hi ? q - hi : 0.0f);
+            d2 += e * e;
+        }
+        if (use && onground && d2 <= 62.05f * 62.05f) {
             if (!(p->flags & CS2_FL_DEFUSING)) { p->flags |= CS2_FL_DEFUSING; p->reload_timer = 0.0f; }
             p->reload_timer += CS2_DT;
             float def_time = p->has_defuser ? (CS2_DEFUSE_TIME * 0.5f) : CS2_DEFUSE_TIME;
